@@ -10,20 +10,20 @@
 body{margin:0;padding:14px;background:#080f1e;color:white;font-family:Arial,sans-serif}
 header{text-align:center;padding:16px 5px}
 h1{font-size:23px;color:#39c6ff}
+h2{font-size:16px;color:#43c8ff;margin:0 0 12px}
 .sub,.note{color:#a9bdd6;font-size:12px;line-height:1.6}
 .card{background:#111d32;border:1px solid #263c5b;border-radius:14px;padding:14px;margin:12px 0}
-h2{font-size:16px;color:#43c8ff;margin:0 0 12px}
 .grid,.targets{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
 .stat,.target{background:#172943;padding:12px;border-radius:10px;text-align:center}
 .stat b,.target b{display:block;font-size:21px;color:#43d6ff}
 .stat span,.target small{font-size:12px;color:#b8c8dd}
-input,button{width:100%;padding:13px;border-radius:9px;font-size:14px;margin:6px 0}
-input{background:#091426;color:white;border:1px solid #385477}
+input,button,textarea,select{width:100%;padding:13px;border-radius:9px;font-size:14px;margin:6px 0}
+input,textarea,select{background:#091426;color:white;border:1px solid #385477}
+textarea{min-height:110px;resize:vertical}
 button{background:#087fcb;color:white;font-weight:bold;border:0}
 button.secondary{background:#263c59}
 button.danger{background:#a73545}
-button:disabled{opacity:.5}
-.result{background:#172943;padding:12px;border-radius:10px;margin:8px 0;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.result{background:#172943;padding:12px;border-radius:10px;margin:8px 0;font-size:13px;line-height:1.8;overflow-wrap:anywhere}
 .history{display:flex;flex-wrap:wrap;gap:7px;max-height:300px;overflow:auto}
 .mult{background:#203653;padding:8px;border-radius:7px;font-size:13px}
 .high{color:#5ce6a7}.low{color:#ffbd72}
@@ -37,7 +37,7 @@ footer{text-align:center;color:#8298b6;font-size:11px;padding:20px}
 
 <header>
 <h1>✈ AASHIKA GOPLAY 11 AI</h1>
-<div class="sub">SMART GAME HISTORY ANALYZER • VERSION 5.0</div>
+<div class="sub">HISTORY ANALYSIS & ESTIMATE ENGINE • VERSION 6.0</div>
 </header>
 
 <div class="card">
@@ -51,17 +51,31 @@ footer{text-align:center;color:#8298b6;font-size:11px;padding:20px}
 </div>
 
 <div class="card">
-<h2>🎯 पुराने रिकॉर्ड का विश्लेषण</h2>
-<div class="targets" id="targets"></div>
-<p class="note">ये पुराने राउंड के आँकड़े हैं। अगले राउंड की गारंटी नहीं हैं।</p>
+<h2>📥 PASTE GOPLAY11 HISTORY</h2>
+<p class="note">Goplay11 History से कॉपी किया हुआ टेक्स्ट यहाँ पेस्ट करें। जिन मल्टीप्लायर के साथ x लिखा होगा, उन्हें पढ़ा जाएगा।</p>
+<textarea id="historyPaste" placeholder="यहाँ कॉपी की हुई History पेस्ट करें..."></textarea>
+<button onclick="importHistory()">IMPORT HISTORY</button>
+<div id="importStatus" class="result">अभी कोई History आयात नहीं हुई।</div>
 </div>
 
 <div class="card">
 <h2>🤖 NEXT ROUND ANALYSIS</h2>
+<div class="row"><span>विश्लेषण के लिए रिकॉर्ड</span></div>
+<select id="windowSize" onchange="renderAnalysis()">
+<option value="20">पिछले 20 राउंड</option>
+<option value="50">पिछले 50 राउंड</option>
+<option value="100">पिछले 100 राउंड</option>
+</select>
 <div id="analysis" class="result">विश्लेषण तैयार हो रहा है...</div>
 <button onclick="createTest()">नया Prediction Test बनाएँ</button>
 <div id="pendingBox" class="result">कोई टेस्ट लंबित नहीं है।</div>
-<p class="note">यह केवल ऐतिहासिक आँकड़ों का विश्लेषण है, अगले राउंड की भरोसेमंद भविष्यवाणी नहीं।</p>
+<p class="note">यह ऐतिहासिक डेटा पर आधारित सांख्यिकीय रेंज है। Aviator का अगला परिणाम इससे ज्ञात नहीं किया जा सकता।</p>
+</div>
+
+<div class="card">
+<h2>🎯 पुराने रिकॉर्ड का विश्लेषण</h2>
+<div class="targets" id="targets"></div>
+<p class="note">ये पुराने राउंड के वास्तविक आँकड़े हैं, भविष्य के नतीजे की संभावना की गारंटी नहीं।</p>
 </div>
 
 <div class="card">
@@ -71,38 +85,36 @@ footer{text-align:center;color:#8298b6;font-size:11px;padding:20px}
 </div>
 
 <div class="card">
-<h2>📈 हाल के राउंड</h2>
-<div id="recent"></div>
-</div>
-
-<div class="card">
 <h2>➕ नया असली राउंड जोड़ें</h2>
 <input id="multiplier" type="number" min="1" step="0.01" placeholder="Multiplier जैसे 2.35">
 <button onclick="addRound()">राउंड सेव करें</button>
 </div>
 
 <div class="card">
+<h2>📈 हाल के राउंड</h2>
+<div id="recent"></div>
+</div>
+
+<div class="card">
 <h2>📜 ROUND HISTORY</h2>
 <div class="row"><span>कुल रिकॉर्ड</span><b id="historyCount">--</b></div>
 <div class="history" id="history"></div>
+<button class="danger" onclick="clearRounds()">सभी राउंड हटाएँ</button>
 </div>
 
 <div class="card">
 <h2>🔐 PROVABLY FAIR VERIFICATION</h2>
-<p class="note">Server Seed और तीन Player Seeds को क्रम से जोड़कर SHA-512 की जाँच की जाती है। परिणाम का फ़ॉर्मूला गेम के बताए नियम से मेल खाना चाहिए।</p>
+<p class="note">पुराना Fair Verification फॉर्म सुरक्षित रखा गया है। इसकी गणना को आधिकारिक गेम नियमों से सत्यापित किए बिना VERIFIED न मानें।</p>
 <input id="fairId" placeholder="Round ID">
-<input id="fairResult" type="number" min="1" step="0.01" placeholder="Game Result जैसे 89.71">
+<input id="fairResult" type="number" min="1" step="0.01" placeholder="Game Result">
 <input id="fairServer" placeholder="Server Seed">
 <input id="fairPlayer1" placeholder="First Player Seed">
 <input id="fairPlayer2" placeholder="Second Player Seed">
 <input id="fairPlayer3" placeholder="Third Player Seed">
-<input id="fairHash" placeholder="Complete SHA512 Hash (128 characters)">
-<input id="fairHex" placeholder="Hex (13 characters)">
+<input id="fairHash" placeholder="Complete SHA512 Hash">
+<input id="fairHex" placeholder="Hex">
 <input id="fairDecimal" placeholder="Decimal">
-<button id="verifyButton" onclick="checkFairRecord()">VERIFY / UPDATE ROUND</button>
-<div id="fairStatus" class="result">अभी कोई जाँच नहीं हुई।</div>
-<div class="row"><span>सेव किए गए Fair Records</span><b id="fairCount">0</b></div>
-<div id="fairHistory"></div>
+<div id="fairStatus" class="result">Fair Verification के लिए आधिकारिक नियमों की पुष्टि जरूरी है।</div>
 </div>
 
 <div class="card">
@@ -110,15 +122,15 @@ footer{text-align:center;color:#8298b6;font-size:11px;padding:20px}
 <button onclick="backup()">DOWNLOAD BACKUP</button>
 <button class="secondary" onclick="document.getElementById('restoreFile').click()">RESTORE BACKUP</button>
 <input id="restoreFile" type="file" accept=".json" style="display:none" onchange="restore(event)">
-<p class="note">बैकअप में राउंड, टेस्ट और Fair Records सुरक्षित होंगे।</p>
+<p class="note">बैकअप में राउंड, टेस्ट और सेटिंग सुरक्षित होंगे।</p>
 </div>
 
 <div class="card">
 <h2>⚠️ जरूरी सूचना</h2>
-<p class="note">यह ऐप पुराने रिकॉर्ड का विश्लेषण करता है। यह गेम सर्वर को नियंत्रित नहीं कर सकता और न ही जीत या अगले राउंड का परिणाम बता सकता है। पैसे लगाने के लिए इस ऐप पर भरोसा न करें।</p>
+<p class="note">यह ऐप केवल पुराने रिकॉर्ड का विश्लेषण करता है। यह गेम सर्वर को नियंत्रित नहीं कर सकता, लाइव राउंड अपने-आप नहीं पढ़ता और अगले परिणाम की गारंटी नहीं देता। अनुमान के आधार पर पैसे न लगाएँ।</p>
 </div>
 
-<footer>AASHIKA GOPLAY 11 AI • VERSION 5.0</footer>
+<footer>AASHIKA GOPLAY 11 AI • VERSION 6.0</footer>
 
 <script>
 const startingRounds=[
@@ -133,7 +145,7 @@ function validRounds(a){
  return Array.isArray(a)&&a.every(x=>typeof x==="number"&&Number.isFinite(x)&&x>=1&&x<=1000000);
 }
 
-let rounds=startingRounds.slice(),tests=[],pending=null,fairRecords=[];
+let rounds=startingRounds.slice(),tests=[],pending=null;
 
 try{
  const r=JSON.parse(localStorage.getItem("aashikaGoplay11")||"null");
@@ -142,15 +154,12 @@ try{
  if(Array.isArray(t))tests=t;
  const p=JSON.parse(localStorage.getItem("aashikaGoplay11Pending")||"null");
  if(p&&Number.isFinite(p.low)&&Number.isFinite(p.high))pending=p;
- const f=JSON.parse(localStorage.getItem("aashikaGoplay11Fair")||"[]");
- if(Array.isArray(f))fairRecords=f;
-}catch(e){console.error(e)}
+}catch(e){console.log(e)}
 
 function save(){
  localStorage.setItem("aashikaGoplay11",JSON.stringify(rounds));
  localStorage.setItem("aashikaGoplay11Tests",JSON.stringify(tests));
  localStorage.setItem("aashikaGoplay11Pending",JSON.stringify(pending));
- localStorage.setItem("aashikaGoplay11Fair",JSON.stringify(fairRecords));
 }
 
 function pct(a,b){return b?(a/b*100).toFixed(1):"0.0"}
@@ -174,18 +183,17 @@ function safeText(v){
 }
 
 function analysisData(){
- const data=rounds.slice(0,20);
+ const size=Number(document.getElementById("windowSize").value)||20;
+ const data=rounds.slice(0,size);
  if(data.length<5)return null;
  const avg=data.reduce((a,b)=>a+b,0)/data.length;
  const variance=data.reduce((a,b)=>a+(b-avg)**2,0)/data.length;
  const cv=avg?Math.sqrt(variance)/avg:0;
  return {
- data,
- avg,
- med:median(data),
- low:percentile(data,.2),
- high:percentile(data,.8),
- risk:cv<1?"कम":cv<2?"मध्यम":"अधिक"
+  data,avg,med:median(data),
+  low:percentile(data,.2),
+  high:percentile(data,.8),
+  risk:cv<1?"कम":cv<2?"मध्यम":"अधिक"
  };
 }
 
@@ -206,7 +214,7 @@ function render(){
  document.getElementById("history").innerHTML=rounds.map(x=>
  `<span class="mult ${x>=2?'high':'low'}">${x.toFixed(2)}x</span>`).join("");
 
- document.getElementById("recent").innerHTML=[10,20].map(k=>{
+ document.getElementById("recent").innerHTML=[10,20,50].map(k=>{
   const a=rounds.slice(0,k),c=a.length;
   const h=a.filter(x=>x>=2).length;
   const av=c?a.reduce((x,y)=>x+y,0)/c:0;
@@ -218,24 +226,23 @@ function render(){
 
  renderAnalysis();
  renderTests();
- renderFairRecords();
 }
 
 function renderAnalysis(){
  const a=analysisData();
  const el=document.getElementById("analysis");
  if(!a){
-  el.textContent="कम से कम 5 सही राउंड जोड़ें। अभी कुल "+rounds.length+" रिकॉर्ड हैं।";
+  el.textContent="कम से कम 5 रिकॉर्ड चाहिए। अभी कुल "+rounds.length+" रिकॉर्ड हैं।";
  }else{
   el.innerHTML=`पिछले ${a.data.length} राउंड का विश्लेषण<br>
-  ऐतिहासिक रेंज: <b>${a.low.toFixed(2)}x – ${a.high.toFixed(2)}x</b><br>
-  मध्य (Median): <b>${a.med.toFixed(2)}x</b><br>
-  औसत: <b>${a.avg.toFixed(2)}x</b><br>
-  उतार-चढ़ाव का स्तर: <b>${a.risk}</b><br>
-  <span class="note">यह अगले राउंड का अनुमान नहीं है।</span>`;
+  <b>ऐतिहासिक 20%–80% रेंज:</b> ${a.low.toFixed(2)}x – ${a.high.toFixed(2)}x<br>
+  <b>मध्य (Median):</b> ${a.med.toFixed(2)}x<br>
+  <b>औसत:</b> ${a.avg.toFixed(2)}x<br>
+  <b>उतार-चढ़ाव:</b> ${a.risk}<br>
+  <span class="note">यह अगले राउंड की भविष्यवाणी नहीं है। यह चुने गए पुराने रिकॉर्ड का सांख्यिकीय सारांश है।</span>`;
  }
  document.getElementById("pendingBox").textContent=pending?
- "एक टेस्ट लंबित है। उसकी रेंज: "+pending.low.toFixed(2)+"x – "+pending.high.toFixed(2)+"x":
+ "एक टेस्ट लंबित है। ऐतिहासिक रेंज: "+pending.low.toFixed(2)+"x – "+pending.high.toFixed(2)+"x":
  "कोई टेस्ट लंबित नहीं है।";
 }
 
@@ -245,7 +252,7 @@ function createTest(){
  if(pending){alert("पहले लंबित टेस्ट का असली रिजल्ट जोड़ें।");return;}
  pending={low:a.low,high:a.high,median:a.med,createdAt:new Date().toISOString()};
  save();render();
- alert("टेस्ट बन गया। अब अगला असली रिजल्ट जोड़ें।");
+ alert("ऐतिहासिक रेंज टेस्ट सेव हो गया। अगले वास्तविक राउंड के बाद उसका परिणाम जोड़ें।");
 }
 
 function renderTests(){
@@ -276,134 +283,38 @@ function addRound(){
   pending=null;
  }
  save();render();input.value="";
- alert("नया राउंड सेव हो गया।");
+ alert("नया राउंड सेव हो गया। विश्लेषण अपडेट हुआ।");
 }
 
-async function sha512(text){
- if(!crypto||!crypto.subtle)throw new Error("SHA-512 के लिए HTTPS वेबसाइट खोलें।");
- const bytes=new TextEncoder().encode(text);
- const digest=await crypto.subtle.digest("SHA-512",bytes);
- return Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
+function importHistory(){
+ const text=document.getElementById("historyPaste").value;
+ // केवल x से जुड़े multiplier पढ़ें, समय/बेट की रकम नहीं।
+ const matches=[...text.matchAll(/(\d{1,6}(?:\.\d{1,4})?)\s*x\b/gi)];
+ const values=matches.map(m=>Number(m[1])).filter(v=>Number.isFinite(v)&&v>=1&&v<=1000000);
+ if(!values.length){
+  document.getElementById("importStatus").textContent="कोई multiplier नहीं मिला। कॉपी किए टेक्स्ट में 2.35x जैसे मान होने चाहिए।";
+  return;
+ }
+ // History स्क्रीन में सामान्यतः सबसे नया राउंड पहले होता है।
+ for(let i=values.length-1;i>=0;i--)rounds.unshift(Number(values[i].toFixed(2)));
+ save();render();
+ document.getElementById("importStatus").textContent=
+ values.length+" multiplier आयात हुए। कुल रिकॉर्ड: "+rounds.length+
+ "। ध्यान दें: History दोबारा पेस्ट करने पर डुप्लिकेट रिकॉर्ड जुड़ सकते हैं।";
+ document.getElementById("historyPaste").value="";
 }
 
-function calculateResult(hash){
- const hex=hash.slice(0,13);
- const decimal=BigInt("0x"+hex);
- const h=Number(decimal);
- const result=Math.max(1,Math.floor(97/(1-h/(2**52))))/100;
- return {hex,decimal:decimal.toString(),result};
-}
-
-async function checkFairRecord(){
- const button=document.getElementById("verifyButton");
- const status=document.getElementById("fairStatus");
- if(button.disabled)return;
-
- const id=document.getElementById("fairId").value.trim();
- const resultText=document.getElementById("fairResult").value.trim();
- const server=document.getElementById("fairServer").value.trim();
- const p1=document.getElementById("fairPlayer1").value.trim();
- const p2=document.getElementById("fairPlayer2").value.trim();
- const p3=document.getElementById("fairPlayer3").value.trim();
- const hashInput=document.getElementById("fairHash").value.trim().toLowerCase();
- const hexInput=document.getElementById("fairHex").value.trim().toLowerCase();
- const decimalInput=document.getElementById("fairDecimal").value.trim();
- const gameResult=Number(resultText);
-
- if(!id||!resultText||!server||!p1||!p2||!p3||!hashInput||!hexInput||!decimalInput){
-  status.textContent="सभी बॉक्स भरें।";return;
- }
- if(!Number.isFinite(gameResult)||gameResult<1){
-  status.textContent="Game Result सही नहीं है।";return;
- }
- if(!/^[0-9a-f]{128}$/.test(hashInput)){
-  status.textContent="SHA-512 Hash ठीक 128 hexadecimal अक्षरों का होना चाहिए।";return;
- }
- if(!/^[0-9a-f]{13}$/.test(hexInput)){
-  status.textContent="Hex में ठीक 13 अक्षर होने चाहिए।";return;
- }
- if(!/^[0-9]+$/.test(decimalInput)){
-  status.textContent="Decimal में केवल अंक डालें।";return;
- }
-
- button.disabled=true;
- button.textContent="जाँच हो रही है...";
-
- try{
-  const calculatedHash=await sha512(server+p1+p2+p3);
-  const calculated=calculateResult(calculatedHash);
-  const hashMatch=calculatedHash===hashInput;
-  const hexMatch=calculated.hex===hexInput;
-  const decimalMatch=calculated.decimal===decimalInput;
-  const resultMatch=calculated.result.toFixed(2)===gameResult.toFixed(2);
-  const verified=hashMatch&&hexMatch&&decimalMatch&&resultMatch;
-
-  const record={
-   id,result:gameResult,server,players:[p1,p2,p3],
-   hash:hashInput,calculatedHash,
-   hex:hexInput,calculatedHex:calculated.hex,
-   decimal:decimalInput,calculatedDecimal:calculated.decimal,
-   calculatedResult:calculated.result,
-   hashMatch,hexMatch,decimalMatch,resultMatch,verified,
-   savedAt:new Date().toISOString(),
-   checkType:"SHA512_VERIFICATION"
-  };
-
-  // वही Round ID मिले तो पुराने रिकॉर्ड को अपडेट करें।
-  const existingIndex=fairRecords.findIndex(r=>String(r.id)===id);
-  if(existingIndex>=0){
-   fairRecords[existingIndex]=record;
-  }else{
-   fairRecords.unshift(record);
-  }
-
-  save();renderFairRecords();
-
-  status.innerHTML=`<b style="color:${verified?'#5ce6a7':'#ffbd72'}">
-  ${verified?"जाँच सफल":"जाँच असफल"}</b><br>
-  Round ID: ${safeText(id)}<br>
-  Hash: ${hashMatch?"MATCH":"NOT MATCH"}<br>
-  Hex: ${hexMatch?"MATCH":"NOT MATCH"}<br>
-  Decimal: ${decimalMatch?"MATCH":"NOT MATCH"}<br>
-  Result: ${resultMatch?"MATCH":"NOT MATCH"}<br>
-  निकला परिणाम: ${calculated.result.toFixed(2)}x<br>
-  <span class="note">गणना किया गया Hash: ${calculatedHash}</span><br>
-  <span class="note">यह परिणाम ऐप में लागू Seed क्रम और फ़ॉर्मूले के अनुसार है।</span>`;
-
-  ["fairId","fairResult","fairServer","fairPlayer1","fairPlayer2","fairPlayer3","fairHash","fairHex","fairDecimal"].forEach(x=>document.getElementById(x).value="");
-
- }catch(e){
-  status.textContent="जाँच में समस्या: "+e.message;
- }finally{
-  button.disabled=false;
-  button.textContent="VERIFY / UPDATE ROUND";
- }
-}
-
-function renderFairRecords(){
- document.getElementById("fairCount").textContent=fairRecords.length;
- document.getElementById("fairHistory").innerHTML=fairRecords.slice(0,10).map(r=>{
-  const old=r.checkType!=="SHA512_VERIFICATION";
-  return `<div class="result">
-  <b>Round ID: ${safeText(r.id)}</b><br>
-  Result: ${Number(r.result).toFixed(2)}x<br>
-  Hash: ${safeText(r.hash)}<br>
-  ${old?'<span class="note">पुराना रिकॉर्ड — दोबारा जाँच जरूरी है।</span>':
-  `<b style="color:${r.verified?'#5ce6a7':'#ffbd72'}">${r.verified?"SHA-512 VERIFIED":"VERIFICATION FAILED"}</b><br>
-  Hash: ${r.hashMatch?"MATCH":"NOT MATCH"}<br>
-  Hex: ${r.hexMatch?"MATCH":"NOT MATCH"}<br>
-  Decimal: ${r.decimalMatch?"MATCH":"NOT MATCH"}<br>
-  Result: ${r.resultMatch?"MATCH":"NOT MATCH"}`}
-  </div>`;
- }).join("");
+function clearRounds(){
+ if(!confirm("क्या सचमुच सभी राउंड हटाने हैं? पहले Backup डाउनलोड कर लें।"))return;
+ rounds=[];pending=null;save();render();
 }
 
 function backup(){
- const data={version:5,rounds,tests,pending,fairRecords};
+ const data={version:6,rounds,tests,pending};
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
  const url=URL.createObjectURL(blob);
  const a=document.createElement("a");
- a.href=url;a.download="aashika-goplay11-backup-v5.json";a.click();
+ a.href=url;a.download="aashika-goplay11-backup-v6.json";a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
@@ -419,7 +330,6 @@ function restore(event){
    if(!Array.isArray(d)){
     tests=Array.isArray(d.tests)?d.tests:[];
     pending=d.pending||null;
-    fairRecords=Array.isArray(d.fairRecords)?d.fairRecords:[];
    }
    save();render();
    alert("बैकअप सफलतापूर्वक वापस आ गया!");
