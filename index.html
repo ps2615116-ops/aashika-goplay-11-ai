@@ -32,7 +32,7 @@ button.danger{background:#a73545}
 .history{display:flex;flex-wrap:wrap;gap:7px;max-height:340px;overflow:auto}
 .mult{background:#203653;border-radius:7px;padding:9px 10px;font-size:13px;font-weight:bold}
 .high{color:#5ce6a7}.low{color:#ffbd72}
-.result{background:#172943;padding:12px;border-radius:10px;margin:8px 0;font-size:13px;line-height:1.7}
+.result{background:#172943;padding:12px;border-radius:10px;margin:8px 0;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
 footer{text-align:center;color:#8298b6;font-size:11px;padding:20px}
 </style>
 </head>
@@ -64,7 +64,7 @@ footer{text-align:center;color:#8298b6;font-size:11px;padding:20px}
 <div id="analysis" class="result">विश्लेषण के लिए कम से कम 5 रिकॉर्ड चाहिए।</div>
 <button onclick="createTest()">CREATE PREDICTION TEST</button>
 <div id="pendingBox" class="result">अभी कोई टेस्ट लंबित नहीं है।</div>
-<p class="note">यह पिछले रिकॉर्ड का सांख्यिकीय सारांश है, वास्तविक भविष्यवाणी नहीं। निष्पक्ष रैंडम गेम में अगला परिणाम पिछले नतीजों से भरोसेमंद तरीके से नहीं जाना जा सकता।</p>
+<p class="note">यह पिछले रिकॉर्ड का सांख्यिकीय सारांश है, वास्तविक भविष्यवाणी नहीं।</p>
 </div>
 
 <div class="card">
@@ -80,9 +80,9 @@ footer{text-align:center;color:#8298b6;font-size:11px;padding:20px}
 
 <div class="card">
 <h2>➕ ADD NEW ROUND</h2>
-<input id="multiplier" type="number" min="1" step="0.01" placeholder="Multiplier डालें जैसे 2.35">
+<input id="multiplier" type="number" min="1" step="0.01" placeholder="Multiplier जैसे 2.35">
 <button onclick="addRound()">ADD ROUND</button>
-<p class="note">नया असली रिजल्ट सबसे ऊपर सेव होगा। अगर टेस्ट लंबित है तो उसका मूल्यांकन भी होगा।</p>
+<p class="note">नया असली रिजल्ट सबसे ऊपर सेव होगा।</p>
 </div>
 
 <div class="card">
@@ -92,20 +92,39 @@ footer{text-align:center;color:#8298b6;font-size:11px;padding:20px}
 </div>
 
 <div class="card">
+<h2>🔐 PROVABLY FAIR ROUND RECORD CHECKER</h2>
+<p class="note">पुराने राउंड की जानकारी यहाँ दर्ज करें। यह फॉर्म जानकारी की पूर्णता और प्रारूप जाँचता है। यह सर्वर की cryptographic verification या अगले राउंड की भविष्यवाणी नहीं करता।</p>
+
+<input id="fairId" placeholder="Round ID जैसे 5777536">
+<input id="fairResult" type="number" min="1" step="0.01" placeholder="Result जैसे 23.87">
+<input id="fairServer" placeholder="Server Seed">
+<input id="fairClient" placeholder="Client Seed">
+<input id="fairPlayers" placeholder="Player Seeds (यदि उपलब्ध हों)">
+<input id="fairHash" placeholder="Combined SHA512 Hash">
+<input id="fairHex" placeholder="Hex">
+<input id="fairDecimal" placeholder="Decimal">
+
+<button onclick="checkFairRecord()">CHECK & SAVE ROUND DETAILS</button>
+<div id="fairStatus" class="result">अभी कोई जाँच नहीं हुई।</div>
+<div class="row"><span>सेव किए गए Fair Records</span><b id="fairCount">0</b></div>
+<div id="fairHistory"></div>
+</div>
+
+<div class="card">
 <h2>💾 DATA BACKUP</h2>
 <button onclick="backup()">DOWNLOAD BACKUP</button>
 <button class="secondary" onclick="document.getElementById('restoreFile').click()">RESTORE BACKUP</button>
 <input id="restoreFile" type="file" accept=".json" style="display:none" onchange="restore(event)">
 <button class="danger" onclick="clearData()">CLEAR ALL DATA</button>
-<p class="note">Backup में राउंड, टेस्ट और लंबित टेस्ट सुरक्षित होंगे।</p>
+<p class="note">Backup में राउंड, टेस्ट, लंबित टेस्ट और Fair Records सुरक्षित होंगे।</p>
 </div>
 
 <div class="card">
 <h2>⚠️ IMPORTANT NOTICE</h2>
-<p class="note">AASHIKA GOPLAY 11 AI पुराने परिणामों का विश्लेषण करता है। यह गेम का सर्वर नहीं पढ़ता, अगले परिणाम को नियंत्रित नहीं करता और जीत की गारंटी नहीं देता। पैसे लगाने का निर्णय इस ऐप के आधार पर न लें।</p>
+<p class="note">यह ऐप पुराने परिणामों का विश्लेषण और दर्ज Fair विवरण को व्यवस्थित करता है। यह गेम सर्वर नहीं पढ़ता, परिणाम नियंत्रित नहीं करता और जीत की गारंटी नहीं देता। पैसे लगाने का निर्णय इस ऐप के आधार पर न लें।</p>
 </div>
 
-<footer>AASHIKA GOPLAY 11 AI • VERSION 2.0</footer>
+<footer>AASHIKA GOPLAY 11 AI • VERSION 3.0</footer>
 
 <script>
 const startingRounds=[
@@ -123,35 +142,43 @@ function validRounds(a){
 let rounds=startingRounds.slice();
 let tests=[];
 let pending=null;
+let fairRecords=[];
 
 try{
  const saved=localStorage.getItem("aashikaGoplay11");
  if(saved){
   const parsed=JSON.parse(saved);
-  if(validRounds(parsed)) rounds=parsed;
+  if(validRounds(parsed))rounds=parsed;
  }
  const oldTests=JSON.parse(localStorage.getItem("aashikaGoplay11Tests")||"[]");
- if(Array.isArray(oldTests)) tests=oldTests;
+ if(Array.isArray(oldTests))tests=oldTests;
  const oldPending=JSON.parse(localStorage.getItem("aashikaGoplay11Pending")||"null");
- if(oldPending&&typeof oldPending.low==="number"&&typeof oldPending.high==="number") pending=oldPending;
+ if(oldPending&&typeof oldPending.low==="number"&&typeof oldPending.high==="number")pending=oldPending;
+ const oldFair=JSON.parse(localStorage.getItem("aashikaGoplay11Fair")||"[]");
+ if(Array.isArray(oldFair))fairRecords=oldFair;
 }catch(e){}
 
 function save(){
  localStorage.setItem("aashikaGoplay11",JSON.stringify(rounds));
  localStorage.setItem("aashikaGoplay11Tests",JSON.stringify(tests));
  localStorage.setItem("aashikaGoplay11Pending",JSON.stringify(pending));
+ localStorage.setItem("aashikaGoplay11Fair",JSON.stringify(fairRecords));
 }
+
 function pct(a,b){return b?(a/b*100).toFixed(1):"0.0"}
+
 function median(a){
  if(!a.length)return 0;
  const s=[...a].sort((x,y)=>x-y),m=Math.floor(s.length/2);
  return s.length%2?s[m]:(s[m-1]+s[m])/2;
 }
+
 function percentile(a,p){
  const s=[...a].sort((x,y)=>x-y);
  if(!s.length)return 0;
  return s[Math.min(s.length-1,Math.floor((s.length-1)*p))];
 }
+
 function analysisData(){
  const data=rounds.slice(0,20);
  if(data.length<5)return null;
@@ -165,6 +192,13 @@ function analysisData(){
  const risk=cv<1?"LOW":cv<2?"MEDIUM":"HIGH";
  return {data,med,low,high,risk,avg};
 }
+
+function safeText(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
 function render(){
  const n=rounds.length;
  const sum=rounds.reduce((a,b)=>a+b,0);
@@ -196,7 +230,9 @@ function render(){
 
  renderAnalysis();
  renderTests();
+ renderFairRecords();
 }
+
 function renderAnalysis(){
  const a=analysisData(),el=document.getElementById("analysis");
  if(!a){el.textContent="कम से कम 5 राउंड जोड़ें।";return;}
@@ -206,29 +242,32 @@ function renderAnalysis(){
  Median: <b>${a.med.toFixed(2)}x</b><br>
  औसत: <b>${a.avg.toFixed(2)}x</b><br>
  Risk Level: <b>${a.risk}</b><br>
- <span class="note">Risk Level केवल पुराने रिकॉर्ड के उतार-चढ़ाव का संकेत है। यह अगले राउंड का जोखिम या नतीजा नहीं बताता।</span>`;
+ <span class="note">यह केवल पुराने रिकॉर्ड का सारांश है।</span>`;
  document.getElementById("pendingBox").textContent=pending?
- "एक टेस्ट लंबित है। अगला असली रिजल्ट जोड़ने पर तुलना होगी। अनुमानित ऐतिहासिक रेंज: "+pending.low.toFixed(2)+"x – "+pending.high.toFixed(2)+"x":
+ "एक टेस्ट लंबित है। अनुमानित ऐतिहासिक रेंज: "+pending.low.toFixed(2)+"x – "+pending.high.toFixed(2)+"x":
  "अभी कोई टेस्ट लंबित नहीं है।";
 }
+
 function createTest(){
  const a=analysisData();
  if(!a){alert("कम से कम 5 राउंड चाहिए।");return;}
  if(pending){alert("पहले लंबित टेस्ट के लिए अगला असली रिजल्ट जोड़ें।");return;}
  pending={low:a.low,high:a.high,median:a.med,createdAt:new Date().toISOString()};
  save();render();
- alert("टेस्ट बन गया। अब अगला असली रिजल्ट आने पर ADD ROUND में डालें।");
+ alert("टेस्ट बन गया। अगला असली रिजल्ट जोड़ने पर तुलना होगी।");
 }
+
 function renderTests(){
  const total=tests.length;
  const hits=tests.filter(t=>t.hit).length;
  document.getElementById("testStats").innerHTML=total?
- `कुल टेस्ट: <b>${total}</b><br>असली रिजल्ट अनुमानित ऐतिहासिक रेंज में: <b>${hits}/${total} (${pct(hits,total)}%)</b>`:
+ `कुल टेस्ट: <b>${total}</b><br>रेंज में रिजल्ट: <b>${hits}/${total} (${pct(hits,total)}%)</b>`:
  "अभी कोई टेस्ट पूरा नहीं हुआ।";
  document.getElementById("testHistory").innerHTML=tests.slice(0,15).map(t=>
  `<div class="result">रिजल्ट: ${Number(t.actual).toFixed(2)}x<br>रेंज: ${Number(t.low).toFixed(2)}x – ${Number(t.high).toFixed(2)}x<br>${t.hit?"रेंज के अंदर":"रेंज के बाहर"}</div>`
  ).join("");
 }
+
 function addRound(){
  const input=document.getElementById("multiplier");
  const value=Number(input.value);
@@ -244,13 +283,86 @@ function addRound(){
  save();render();input.value="";
  alert("नया असली राउंड सुरक्षित हो गया!");
 }
+
+/* Fair record: completeness and format check only.
+   No cryptographic result verification is claimed. */
+function checkFairRecord(){
+ const id=document.getElementById("fairId").value.trim();
+ const resultText=document.getElementById("fairResult").value.trim();
+ const server=document.getElementById("fairServer").value.trim();
+ const client=document.getElementById("fairClient").value.trim();
+ const players=document.getElementById("fairPlayers").value.trim();
+ const hash=document.getElementById("fairHash").value.trim();
+ const hex=document.getElementById("fairHex").value.trim();
+ const decimal=document.getElementById("fairDecimal").value.trim();
+
+ const result=Number(resultText);
+ const status=document.getElementById("fairStatus");
+
+ if(!id||!resultText||!server||!client||!hash||!hex||!decimal){
+  status.textContent="अधूरी जानकारी। Round ID, Result, Server Seed, Client Seed, Hash, Hex और Decimal भरें।";
+  return;
+ }
+ if(!Number.isFinite(result)||result<1){
+  status.textContent="Result multiplier सही नहीं है।";
+  return;
+ }
+ if(!/^[0-9a-f]+$/i.test(hash)||!/^[0-9a-f]+$/i.test(hex)){
+  status.textContent="Hash और Hex में केवल hexadecimal अक्षर (0-9, a-f) होने चाहिए।";
+  return;
+ }
+ if(!/^[0-9]+$/.test(decimal)){
+  status.textContent="Decimal में केवल अंक होने चाहिए।";
+  return;
+ }
+ if(fairRecords.some(r=>r.id===id)){
+  status.textContent="यह Round ID पहले से सेव है।";
+  return;
+ }
+
+ const record={
+  id,result,server,client,players,hash,hex,decimal,
+  savedAt:new Date().toISOString(),
+  checkType:"DETAILS_FORMAT_ONLY"
+ };
+ fairRecords.unshift(record);
+ save();
+ renderFairRecords();
+
+ status.innerHTML=
+ "<b>जानकारी सेव हो गई।</b><br>"+
+ "Round ID: "+safeText(id)+"<br>"+
+ "Result: "+result.toFixed(2)+"x<br>"+
+ "<b>स्थिति: DETAILS COMPLETE — CRYPTOGRAPHIC VERIFICATION NOT PERFORMED</b><br>"+
+ "यह जाँच केवल भरे गए विवरण का प्रारूप देखती है।";
+
+ ["fairId","fairResult","fairServer","fairClient","fairPlayers","fairHash","fairHex","fairDecimal"].forEach(id=>{
+  document.getElementById(id).value="";
+ });
+}
+
+function renderFairRecords(){
+ document.getElementById("fairCount").textContent=fairRecords.length;
+ document.getElementById("fairHistory").innerHTML=fairRecords.slice(0,10).map(r=>
+ `<div class="result">
+ <b>Round ID: ${safeText(r.id)}</b><br>
+ Result: ${Number(r.result).toFixed(2)}x<br>
+ Hash: ${safeText(r.hash)}<br>
+ Hex: ${safeText(r.hex)}<br>
+ Decimal: ${safeText(r.decimal)}<br>
+ <span class="note">Saved record • Cryptographic verification नहीं हुई</span>
+ </div>`
+ ).join("");
+}
+
 function backup(){
- const data={version:2,rounds,tests,pending};
+ const data={version:3,rounds,tests,pending,fairRecords};
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download="aashika-goplay11-backup.json";a.click();
- URL.revokeObjectURL(url);
+ a.href=url;a.download="aashika-goplay11-backup-v3.json";a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+
 function restore(event){
  const file=event.target.files[0];if(!file)return;
  const reader=new FileReader();
@@ -258,11 +370,12 @@ function restore(event){
   try{
    const d=JSON.parse(reader.result);
    const r=Array.isArray(d)?d:d.rounds;
-   if(!validRounds(r))throw new Error();
+   if(!validRounds(r))throw new Error("Invalid rounds");
    rounds=r;
-   if(!Array.isArray(d)) {
+   if(!Array.isArray(d)){
     tests=Array.isArray(d.tests)?d.tests:[];
     pending=d.pending||null;
+    fairRecords=Array.isArray(d.fairRecords)?d.fairRecords:[];
    }
    save();render();alert("Backup सफलतापूर्वक Restore हो गया!");
   }catch(e){alert("गलत Backup फाइल!");}
@@ -270,11 +383,14 @@ function restore(event){
  };
  reader.readAsText(file);
 }
+
 function clearData(){
- if(confirm("क्या सभी राउंड और टेस्ट मिटाने हैं? पहले Backup सुरक्षित करें।")){
-  rounds=[];tests=[];pending=null;save();render();
+ if(confirm("क्या सभी राउंड, टेस्ट और Fair Records मिटाने हैं? पहले Backup सुरक्षित करें।")){
+  rounds=[];tests=[];pending=null;fairRecords=[];
+  save();render();
  }
 }
+
 render();
 </script>
 </body>
