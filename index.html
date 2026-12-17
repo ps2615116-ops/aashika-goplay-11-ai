@@ -22,6 +22,7 @@ input{background:#091426;color:white;margin:7px 0}
 button{background:#087fcb;color:white;font-weight:bold;border:0;margin:6px 0;cursor:pointer}
 button.secondary{background:#263c59}
 button.danger{background:#a73545}
+button:disabled{opacity:.6}
 .targets{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
 .target{padding:12px}
 .target b{color:#53d7a5}
@@ -92,20 +93,26 @@ footer{text-align:center;color:#8298b6;font-size:11px;padding:20px}
 </div>
 
 <div class="card">
-<h2>🔐 PROVABLY FAIR ROUND RECORD CHECKER</h2>
-<p class="note">पुराने राउंड की जानकारी यहाँ दर्ज करें। यह फॉर्म जानकारी की पूर्णता और प्रारूप जाँचता है। यह सर्वर की cryptographic verification या अगले राउंड की भविष्यवाणी नहीं करता।</p>
+<h2>🔐 PROVABLY FAIR VERIFICATION</h2>
+<p class="note">
+Goplay11 के बताए तरीके के अनुसार Server Seed और पहले तीन बेटर्स के Seeds को इसी क्रम में जोड़कर SHA-512 बनाया जाता है। ऐप उस Hash और उससे निकले परिणाम का मिलान करेगा।
+</p>
 
-<input id="fairId" placeholder="Round ID जैसे 5777536">
-<input id="fairResult" type="number" min="1" step="0.01" placeholder="Result जैसे 23.87">
+<input id="fairId" placeholder="Round ID जैसे 5778222">
+<input id="fairResult" type="number" min="1" step="0.01" placeholder="Game Result जैसे 89.71">
 <input id="fairServer" placeholder="Server Seed">
-<input id="fairClient" placeholder="Client Seed">
-<input id="fairPlayers" placeholder="Player Seeds (यदि उपलब्ध हों)">
-<input id="fairHash" placeholder="Combined SHA512 Hash">
-<input id="fairHex" placeholder="Hex">
+
+<input id="fairPlayer1" placeholder="First Player Seed">
+<input id="fairPlayer2" placeholder="Second Player Seed">
+<input id="fairPlayer3" placeholder="Third Player Seed">
+
+<input id="fairHash" placeholder="Complete SHA512 Hash (128 hex characters)">
+<input id="fairHex" placeholder="Hex (13 characters)">
 <input id="fairDecimal" placeholder="Decimal">
 
-<button onclick="checkFairRecord()">CHECK & SAVE ROUND DETAILS</button>
+<button id="verifyButton" onclick="checkFairRecord()">VERIFY & SAVE ROUND</button>
 <div id="fairStatus" class="result">अभी कोई जाँच नहीं हुई।</div>
+
 <div class="row"><span>सेव किए गए Fair Records</span><b id="fairCount">0</b></div>
 <div id="fairHistory"></div>
 </div>
@@ -121,10 +128,10 @@ footer{text-align:center;color:#8298b6;font-size:11px;padding:20px}
 
 <div class="card">
 <h2>⚠️ IMPORTANT NOTICE</h2>
-<p class="note">यह ऐप पुराने परिणामों का विश्लेषण और दर्ज Fair विवरण को व्यवस्थित करता है। यह गेम सर्वर नहीं पढ़ता, परिणाम नियंत्रित नहीं करता और जीत की गारंटी नहीं देता। पैसे लगाने का निर्णय इस ऐप के आधार पर न लें।</p>
+<p class="note">यह ऐप पुराने परिणामों का विश्लेषण और उपलब्ध Seeds का क्रिप्टोग्राफिक मिलान करता है। यह अगले राउंड की भविष्यवाणी, गेम सर्वर नियंत्रण या जीत की गारंटी नहीं देता। पैसे लगाने का निर्णय इस ऐप के आधार पर न लें।</p>
 </div>
 
-<footer>AASHIKA GOPLAY 11 AI • VERSION 3.0</footer>
+<footer>AASHIKA GOPLAY 11 AI • VERSION 4.0</footer>
 
 <script>
 const startingRounds=[
@@ -284,82 +291,165 @@ function addRound(){
  alert("नया असली राउंड सुरक्षित हो गया!");
 }
 
-/* Fair record: completeness and format check only.
-   No cryptographic result verification is claimed. */
-function checkFairRecord(){
+/* SHA-512 helper */
+async function sha512(text){
+ if(!window.crypto||!crypto.subtle){
+  throw new Error("इस ब्राउज़र में सुरक्षित SHA-512 सुविधा उपलब्ध नहीं है। HTTPS पर वेबसाइट खोलें।");
+ }
+ const bytes=new TextEncoder().encode(text);
+ const digest=await crypto.subtle.digest("SHA-512",bytes);
+ return Array.from(new Uint8Array(digest))
+  .map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+/* Hash के पहले 13 Hex अक्षरों से Decimal और Result */
+function calculateResult(hash){
+ const hex=hash.slice(0,13);
+ const decimal=BigInt("0x"+hex);
+ const h=Number(decimal);
+ const e=2**52;
+ const result=Math.max(1,Math.floor(97/(1-h/e)))/100;
+ return {hex,decimal:decimal.toString(),result};
+}
+
+async function checkFairRecord(){
+ const button=document.getElementById("verifyButton");
+ const status=document.getElementById("fairStatus");
+
+ if(button.disabled)return;
+
  const id=document.getElementById("fairId").value.trim();
  const resultText=document.getElementById("fairResult").value.trim();
  const server=document.getElementById("fairServer").value.trim();
- const client=document.getElementById("fairClient").value.trim();
- const players=document.getElementById("fairPlayers").value.trim();
- const hash=document.getElementById("fairHash").value.trim();
- const hex=document.getElementById("fairHex").value.trim();
- const decimal=document.getElementById("fairDecimal").value.trim();
+ const p1=document.getElementById("fairPlayer1").value.trim();
+ const p2=document.getElementById("fairPlayer2").value.trim();
+ const p3=document.getElementById("fairPlayer3").value.trim();
+ const hashInput=document.getElementById("fairHash").value.trim().toLowerCase();
+ const hexInput=document.getElementById("fairHex").value.trim().toLowerCase();
+ const decimalInput=document.getElementById("fairDecimal").value.trim();
 
- const result=Number(resultText);
- const status=document.getElementById("fairStatus");
+ const gameResult=Number(resultText);
 
- if(!id||!resultText||!server||!client||!hash||!hex||!decimal){
-  status.textContent="अधूरी जानकारी। Round ID, Result, Server Seed, Client Seed, Hash, Hex और Decimal भरें।";
+ if(!id||!resultText||!server||!p1||!p2||!p3||!hashInput||!hexInput||!decimalInput){
+  status.textContent="अधूरी जानकारी। सभी बॉक्स भरें।";
   return;
  }
- if(!Number.isFinite(result)||result<1){
-  status.textContent="Result multiplier सही नहीं है।";
+
+ if(!Number.isFinite(gameResult)||gameResult<1){
+  status.textContent="Game Result सही नहीं है।";
   return;
  }
- if(!/^[0-9a-f]+$/i.test(hash)||!/^[0-9a-f]+$/i.test(hex)){
-  status.textContent="Hash और Hex में केवल hexadecimal अक्षर (0-9, a-f) होने चाहिए।";
+
+ if(!/^[0-9a-f]{128}$/.test(hashInput)){
+  status.textContent="पूरा SHA-512 Hash 128 hexadecimal अक्षरों का होना चाहिए।";
   return;
  }
- if(!/^[0-9]+$/.test(decimal)){
+
+ if(!/^[0-9a-f]{13}$/.test(hexInput)){
+  status.textContent="Hex में ठीक 13 hexadecimal अक्षर होने चाहिए।";
+  return;
+ }
+
+ if(!/^[0-9]+$/.test(decimalInput)){
   status.textContent="Decimal में केवल अंक होने चाहिए।";
   return;
  }
- if(fairRecords.some(r=>r.id===id)){
+
+ if(fairRecords.some(r=>String(r.id)===id)){
   status.textContent="यह Round ID पहले से सेव है।";
   return;
  }
 
- const record={
-  id,result,server,client,players,hash,hex,decimal,
-  savedAt:new Date().toISOString(),
-  checkType:"DETAILS_FORMAT_ONLY"
- };
- fairRecords.unshift(record);
- save();
- renderFairRecords();
+ button.disabled=true;
+ button.textContent="VERIFYING...";
 
- status.innerHTML=
- "<b>जानकारी सेव हो गई।</b><br>"+
- "Round ID: "+safeText(id)+"<br>"+
- "Result: "+result.toFixed(2)+"x<br>"+
- "<b>स्थिति: DETAILS COMPLETE — CRYPTOGRAPHIC VERIFICATION NOT PERFORMED</b><br>"+
- "यह जाँच केवल भरे गए विवरण का प्रारूप देखती है।";
+ try{
+  /* Goplay11: Server Seed + First 3 Player Seeds */
+  const combined=server+p1+p2+p3;
+  const calculatedHash=await sha512(combined);
 
- ["fairId","fairResult","fairServer","fairClient","fairPlayers","fairHash","fairHex","fairDecimal"].forEach(id=>{
-  document.getElementById(id).value="";
- });
+  const calculated=calculateResult(calculatedHash);
+
+  const hashMatch=calculatedHash===hashInput;
+  const hexMatch=calculated.hex===hexInput;
+  const decimalMatch=calculated.decimal===decimalInput;
+  const resultMatch=calculated.result.toFixed(2)===gameResult.toFixed(2);
+
+  const verified=hashMatch&&hexMatch&&decimalMatch&&resultMatch;
+
+  const record={
+   id,
+   result:gameResult,
+   server,
+   players:[p1,p2,p3],
+   hash:hashInput,
+   calculatedHash,
+   hex:hexInput,
+   calculatedHex:calculated.hex,
+   decimal:decimalInput,
+   calculatedDecimal:calculated.decimal,
+   calculatedResult:calculated.result,
+   hashMatch,
+   hexMatch,
+   decimalMatch,
+   resultMatch,
+   verified,
+   savedAt:new Date().toISOString(),
+   checkType:"SHA512_VERIFICATION"
+  };
+
+  fairRecords.unshift(record);
+  save();
+  renderFairRecords();
+
+  status.innerHTML=
+   `<b>${verified?"<span style='color:#5ce6a7'>VERIFICATION SUCCESSFUL</span>":"<span style='color:#ffbd72'>VERIFICATION FAILED</span>"}</b><br>`+
+   `Round ID: ${safeText(id)}<br>`+
+   `SHA-512 Hash: ${hashMatch?"MATCH":"NOT MATCH"}<br>`+
+   `Hex: ${hexMatch?"MATCH":"NOT MATCH"}<br>`+
+   `Decimal: ${decimalMatch?"MATCH":"NOT MATCH"}<br>`+
+   `Result: ${resultMatch?"MATCH":"NOT MATCH"}<br>`+
+   `Calculated Result: ${calculated.result.toFixed(2)}x<br>`+
+   `<span class="note">Calculated Hash: ${calculatedHash}</span><br>`+
+   `<span class="note">यह जाँच दिए गए Seeds और इस ऐप में लागू किए गए नियम के अनुसार है।</span>`;
+
+  ["fairId","fairResult","fairServer","fairPlayer1","fairPlayer2","fairPlayer3","fairHash","fairHex","fairDecimal"].forEach(field=>{
+   document.getElementById(field).value="";
+  });
+
+ }catch(e){
+  status.textContent="जाँच में समस्या: "+e.message;
+ }finally{
+  button.disabled=false;
+  button.textContent="VERIFY & SAVE ROUND";
+ }
 }
 
 function renderFairRecords(){
  document.getElementById("fairCount").textContent=fairRecords.length;
- document.getElementById("fairHistory").innerHTML=fairRecords.slice(0,10).map(r=>
- `<div class="result">
- <b>Round ID: ${safeText(r.id)}</b><br>
- Result: ${Number(r.result).toFixed(2)}x<br>
- Hash: ${safeText(r.hash)}<br>
- Hex: ${safeText(r.hex)}<br>
- Decimal: ${safeText(r.decimal)}<br>
- <span class="note">Saved record • Cryptographic verification नहीं हुई</span>
- </div>`
- ).join("");
+
+ document.getElementById("fairHistory").innerHTML=fairRecords.slice(0,10).map(r=>{
+  const oldRecord=r.checkType!=="SHA512_VERIFICATION";
+  return `<div class="result">
+  <b>Round ID: ${safeText(r.id)}</b><br>
+  Result: ${Number(r.result).toFixed(2)}x<br>
+  Hash: ${safeText(r.hash)}<br>
+  ${oldRecord?
+   `<span class="note">पुराना रिकॉर्ड • केवल विवरण सेव हुआ था; दोबारा Verification आवश्यक है।</span>`:
+   `<b style="color:${r.verified?'#5ce6a7':'#ffbd72'}">${r.verified?"SHA-512 VERIFIED":"VERIFICATION FAILED"}</b><br>
+   Hash: ${r.hashMatch?"MATCH":"NOT MATCH"}<br>
+   Hex: ${r.hexMatch?"MATCH":"NOT MATCH"}<br>
+   Decimal: ${r.decimalMatch?"MATCH":"NOT MATCH"}<br>
+   Result: ${r.resultMatch?"MATCH":"NOT MATCH"}`}
+  </div>`;
+ }).join("");
 }
 
 function backup(){
- const data={version:3,rounds,tests,pending,fairRecords};
+ const data={version:4,rounds,tests,pending,fairRecords};
  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
  const url=URL.createObjectURL(blob),a=document.createElement("a");
- a.href=url;a.download="aashika-goplay11-backup-v3.json";a.click();
+ a.href=url;a.download="aashika-goplay11-backup-v4.json";a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
@@ -371,13 +461,17 @@ function restore(event){
    const d=JSON.parse(reader.result);
    const r=Array.isArray(d)?d:d.rounds;
    if(!validRounds(r))throw new Error("Invalid rounds");
+
    rounds=r;
+
    if(!Array.isArray(d)){
     tests=Array.isArray(d.tests)?d.tests:[];
     pending=d.pending||null;
     fairRecords=Array.isArray(d.fairRecords)?d.fairRecords:[];
    }
-   save();render();alert("Backup सफलतापूर्वक Restore हो गया!");
+
+   save();render();
+   alert("Backup सफलतापूर्वक Restore हो गया!");
   }catch(e){alert("गलत Backup फाइल!");}
   event.target.value="";
  };
